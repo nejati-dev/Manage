@@ -1031,8 +1031,8 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
       <div class="konkur-tab-bar">
         <div class="ktab active" data-ktab="overview">📊 کارنامه</div>
         <div class="ktab" data-ktab="subjects">📚 درس‌ها</div>
-        <div class="ktab" data-ktab="tests">✏️ تست‌ها</div>
-        <div class="ktab" data-ktab="plan">⏱️ مطالعه</div>
+        <div class="ktab" data-ktab="plan">⏱️ ثبت</div>
+        <div class="ktab" data-ktab="analysis">🔬 تحلیل‌ها</div>
       </div>
 
       <!-- ── TAB: OVERVIEW ── -->
@@ -1187,59 +1187,15 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
       </div>
 
       <!-- ── TAB: TESTS ── -->
-      <div id="ktab-tests" style="display:none;">
+      <div id="ktab-analysis" style="display:none;">
         <div class="card">
-          <div class="card-header">
-            <div class="card-title">✏️ ثبت تست جدید</div>
-          </div>
-          <div class="field-row" style="margin-bottom:8px;">
-            <div>
-              <label>درس</label>
-              <select id="kTestSubject"></select>
-            </div>
-            <div>
-              <label>تاریخ</label>
-              <div class="kpick" id="kTestPickBox" style="width:100%"></div>
-              <input id="kTestDate" type="hidden">
-            </div>
-          </div>
-          <div style="margin-bottom:8px;">
-            <label>مبحث (اختیاری)</label>
-            <select id="kTestTopic"></select>
-          </div>
-          <div class="field-row3" style="margin-bottom:8px;">
-            <div>
-              <label>تعداد کل سوال</label>
-              <input id="kTestTotal" type="number" min="1" placeholder="۳۰" value="30">
-            </div>
-            <div>
-              <label>✅ درست</label>
-              <input id="kTestCorrect" type="number" min="0" placeholder="۲۰" value="">
-            </div>
-            <div>
-              <label>❌ غلط</label>
-              <input id="kTestWrong" type="number" min="0" placeholder="۵" value="">
-            </div>
-          </div>
-          <div style="margin-bottom:8px;">
-            <label>یادداشت (اختیاری)</label>
-            <input id="kTestNote" placeholder="مثلاً: فصل ۳ مشکل داشتم">
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-            <span style="font-size:13px;color:var(--muted);">درصد محاسبه‌شده:</span>
-            <span id="kTestPreview" style="font-size:18px;font-weight:800;color:var(--accent);">—</span>
-          </div>
-          <button class="btn btn-primary" id="addTestBtn" style="width:100%;justify-content:center;">✏️ ثبت تست</button>
+          <div class="card-header"><div class="card-title">🔁 مرور حرفه‌ای</div></div>
+          <div id="kProReview"></div>
         </div>
-
         <div class="card">
-          <div class="card-header">
-            <div class="card-title">📋 تاریخچه تست‌ها</div>
-            <select id="kTestFilter" style="width:130px;font-size:12px;">
-              <option value="">همه درس‌ها</option>
-            </select>
-          </div>
-          <div id="testHistory"></div>
+          <div class="card-header"><div class="card-title">🔬 تحلیل هر درس</div></div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.8;">روی هر درس بزن. تحلیل‌ها فقط بر اساس چیزی است که ثبت کرده‌ای و قاعده‌های ساده دارد؛ هرچه داده‌ی بیشتری ثبت کنی دقیق‌تر می‌شود، ولی قطعی نیست.</div>
+          <div id="kAnalysisList"></div>
         </div>
       </div>
 
@@ -1247,7 +1203,11 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
       <div id="ktab-plan" style="display:none;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">➕ ثبت مطالعه</div>
+            <div class="card-title">➕ ثبت مطالعه یا تست</div>
+          </div>
+          <div id="kKindBox" style="display:flex;gap:6px;margin-bottom:10px;">
+            <button class="btn btn-sm btn-primary" data-k="study" style="flex:1;justify-content:center;">📖 مطالعه</button>
+            <button class="btn btn-sm" data-k="test" style="flex:1;justify-content:center;">✏️ تست</button>
           </div>
           <div class="field-row" style="margin-bottom:8px;">
             <div>
@@ -1269,9 +1229,49 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
               <input id="kPlanMinutes" type="number" min="0" max="59" step="5" placeholder="۰">
             </div>
           </div>
+          <div id="kTestBox" style="display:none;">
+            <div class="field-row3" style="margin-bottom:8px;">
+              <div>
+                <label>تعداد کل سوال</label>
+                <input id="kTestTotal" type="number" min="1" placeholder="۳۰" value="30">
+              </div>
+              <div>
+                <label>✅ درست</label>
+                <input id="kTestCorrect" type="number" min="0" placeholder="۲۰">
+              </div>
+              <div>
+                <label>❌ غلط</label>
+                <input id="kTestWrong" type="number" min="0" placeholder="۵">
+              </div>
+            </div>
+            <div style="margin-bottom:8px;">
+              <label>علت اصلی اشتباه‌ها (اختیاری، برای تحلیل)</label>
+              <select id="kTestErr">
+                <option value="">— انتخاب نشده —</option>
+                <option value="concept">ضعف مفهومی (بلد نبودم)</option>
+                <option value="forget">فراموشی (قبلاً خوانده بودم)</option>
+                <option value="calc">اشتباه محاسباتی</option>
+                <option value="rush">بی‌دقتی یا عجله</option>
+                <option value="time">کمبود وقت</option>
+                <option value="unseen">سوال ندیده یا خیلی سخت</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+              <span style="font-size:13px;color:var(--muted);">درصد محاسبه‌شده:</span>
+              <span id="kTestPreview" style="font-size:18px;font-weight:800;color:var(--accent);">—</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">مدت تست اختیاری است؛ اگر وارد کنی به ساعات مطالعه هم اضافه می‌شود.</div>
+          </div>
+          <div id="kStudyBox" style="margin-bottom:8px;">
+            <label>میزان تمرکز (اختیاری)</label>
+            <select id="kPlanFocus">
+              <option value="">— انتخاب نشده —</option>
+              <option value="1">۱ — خیلی کم</option><option value="2">۲ — کم</option><option value="3">۳ — متوسط</option><option value="4">۴ — خوب</option><option value="5">۵ — عالی</option>
+            </select>
+          </div>
           <div style="margin-bottom:8px;">
-            <label>توضیح (اختیاری)</label>
-            <input id="kPlanNote" placeholder="مثلاً: فصل ۴ معادلات">
+            <label>توضیح یا اشکال‌هایی که داشتی (اختیاری)</label>
+            <input id="kPlanNote" placeholder="مثلاً: فصل ۴ را کامل نفهمیدم">
           </div>
           <div style="margin-bottom:8px;">
             <label>تاریخ</label>
@@ -2984,7 +2984,18 @@ function kDaysLeft(iso){ const p=kParse(iso); if(!p) return null; const n=new Da
 const K_INT=[1,3,7,14,30]; // فاصله‌ی مرور (روز) بر اساس مرحله
 const kTopic = id => (S.konkur.topics||[]).find(x=>x.id===id);
 const kAddDays = (iso,n)=>{ const q=kParse(iso); return dateStr(new Date(q[0],q[1]-1,q[2]+n)); };
-const kDueIn = t => t.last ? kDaysLeft(kAddDays(t.last,K_INT[Math.min(t.step||0,4)])) : null;
+// فاصله‌ی مرور: مرحله‌ی فعلی، ولی نمره‌ی ضعیفِ آخرین تست مبحث آن را کوتاه می‌کند
+function kInterval(t){ const base=K_INT[Math.min(t.step||0,4)], lp=t.lastPct;
+  if(lp==null) return base; if(lp<50) return 1; if(lp<70) return Math.min(base,3); return base; }
+const kDueIn = t => t.last ? kDaysLeft(kAddDays(t.last,kInterval(t))) : null;
+// ثبت تست روی مبحث: چرخه‌ی مرور را به‌روز می‌کند
+function kTopicTest(tp,date,p){ if(!tp.last||date>=tp.last){ tp.last=date; tp.step=p<50?0:Math.min((tp.step||0)+1,4); tp.lastPct=Math.round(p); } }
+// ثبت مطالعه روی مبحث: اولین مطالعه چرخه را شروع می‌کند؛ مطالعه‌ی بعد از سررسید یک مرور حساب می‌شود
+function kTopicStudy(tp,date){
+  if(!tp.last){ tp.last=date; tp.step=0; }
+  else if(date>=tp.last && date>=kAddDays(tp.last,kInterval(tp))){ tp.last=date; tp.step=Math.min((tp.step||0)+1,4); }
+  if(!tp.lastStudy||date>tp.lastStudy) tp.lastStudy=date;
+}
 function kTopicMastery(id){
   const last=kByDate((S.konkur.tests||[]).filter(t=>t.topicId===id)).slice(-5);
   const q=last.reduce((a,t)=>a+t.total,0);
@@ -3016,7 +3027,7 @@ window.kDelTopic=id=>{
 window.kReviewed=id=>{
   const t=kTopic(id); if(!t) return;
   t.last=today(); t.step=Math.min((t.step||0)+1,4);
-  save(); renderReviews(); renderSubjects(); renderGoal();
+  save(); renderReviews(); renderSubjects(); renderGoal(); renderProReview();
 };
 function renderReviews(){
   const el=$('#kReviewList'); if(!el) return;
@@ -3049,6 +3060,101 @@ function renderGoal(){
   const due=(S.konkur.topics||[]).filter(t=>{const d=kDueIn(t);return d!==null&&d<=0;}).length;
   if(due) h.push(`🔁 ${fa(due)} مبحث منتظر مرور است (تب برنامه)`);
   out.innerHTML=h.map(x=>`<div>${x}</div>`).join('');
+}
+// ── تحلیل درس‌ها ──
+const K_ERR={concept:'ضعف مفهومی',forget:'فراموشی',calc:'اشتباه محاسباتی',rush:'بی‌دقتی یا عجله',time:'کمبود وقت',unseen:'سوال ندیده یا سخت'};
+const K_ERR_TIP={concept:'مبحث را دوباره و با حل مثال بخوان، بعد تست بزن',forget:'مرور فاصله‌دار و خلاصه‌نویسی کوتاه کمک می‌کند',calc:'مرحله‌به‌مرحله حل کن و جواب را یک بار چک کن',rush:'سوال را دو بار بخوان و گزینه‌ها را حذفی بررسی کن',time:'تست زمان‌دار بزن و سوال‌های وقت‌گیر را آخر بگذار',unseen:'منبع تست را متنوع کن و پاسخ‌نامه را کامل تحلیل کن'};
+const kFmtMin=m=>{ const h=Math.floor(m/60), r=Math.round(m%60); return h?`${fa(h)}:${fa(String(r).padStart(2,'0'))} ساعت`:`${fa(r)} دقیقه`; };
+function kAnalyze(sid){
+  const tests=kByDate((S.konkur.tests||[]).filter(t=>t.subjectId===sid)), plans=(S.konkur.plans||[]).filter(p=>p.done&&p.subjectId===sid);
+  const q=tests.reduce((a,t)=>a+t.total,0), wr=tests.reduce((a,t)=>a+(t.wrong||0),0), co=tests.reduce((a,t)=>a+t.correct,0);
+  const w7=new Date(); w7.setDate(w7.getDate()-6); const s7=dateStr(w7);
+  const timed=tests.filter(t=>t.minutes>0), tq=timed.reduce((a,t)=>a+t.total,0);
+  let trend=null;
+  if(tests.length>=2){ const k=tests.length>=6?3:Math.floor(tests.length/2), avg=x=>x.reduce((s,t)=>s+kP(t),0)/x.length;
+    trend=avg(tests.slice(-k))-avg(tests.slice(-2*k,-k)); }
+  const err={}; let ew=0, wrongNoTag=0;
+  tests.forEach(t=>{ if(!(t.wrong>0)) return; if(t.err){ err[t.err]=(err[t.err]||0)+t.wrong; ew+=t.wrong; } else wrongNoTag+=t.wrong; });
+  const foc=plans.filter(p=>p.focus>0);
+  return { tests, plans, q, has:tests.length>0, m:kMastery(sid), trend, err, ew, wrongNoTag,
+    blank:q?(q-co-wr)/q*100:0, wrongR:q?wr/q*100:0,
+    mins:plans.reduce((a,p)=>a+p.minutes,0), mins7:plans.filter(p=>p.date>=s7).reduce((a,p)=>a+p.minutes,0),
+    sec:tq?timed.reduce((a,t)=>a+t.minutes,0)*60/tq:0, focus:foc.length?foc.reduce((a,p)=>a+p.focus,0)/foc.length:null };
+}
+function kInsights(s,a){
+  const o=[], tps=(S.konkur.topics||[]).filter(t=>t.subjectId===s.id);
+  if(!a.has&&!a.mins) return ['هنوز برای این درس چیزی ثبت نشده.'];
+  if(!a.has) o.push(`⚠️ ${kFmtMin(a.mins)} مطالعه ثبت کرده‌ای ولی هنوز تستی نزده‌ای. بعد از هر مبحث چند تست بزن تا سطح واقعی‌ات معلوم شود.`);
+  if(a.has){
+    o.push(a.m>=s.target?`✅ تسلط (${fa(a.m)}٪) به هدف (${fa(s.target)}٪) رسیده است.`:`🎯 ${fa(s.target-a.m)} امتیاز تا هدف مانده (تسلط ${fa(a.m)}٪).`);
+    if(a.trend!=null) o.push(a.trend>=5?`📈 روند بهتر شده است (حدود ${fa(Math.round(a.trend))}+ امتیاز نسبت به تست‌های قبل).`:a.trend<=-5?`📉 روند افت کرده است (حدود ${fa(Math.round(-a.trend))} امتیاز). ببین چه چیزی عوض شده: مبحث جدید، خستگی یا مرور کم.`:'➖ روند تقریباً ثابت است.');
+    if(a.q>=30){
+      if(a.wrongR>=25) o.push(`غلط‌ها زیاد است (${fa(Math.round(a.wrongR))}٪ سوال‌ها). اگر سوال‌ها ۴ گزینه‌ای است، با نمره‌ی منفی ۱/۳ حدس کاملاً تصادفی سودی ندارد؛ فقط وقتی حداقل یک گزینه را حذف کردی حدس بزن.`);
+      if(a.blank>=35&&a.wrongR<15) o.push(`${fa(Math.round(a.blank))}٪ سوال‌ها را نزده‌ای. اگر بلد بودی ولی ریسک نکردی، حذف گزینه را تمرین کن؛ وگرنه مبحث‌ها را قوی‌تر کن.`);
+    }
+    const top=Object.entries(a.err).sort((x,y)=>y[1]-x[1])[0];
+    if(top&&a.ew>=5) o.push(`بیشترین علت اشتباه‌هایی که برچسب زده‌ای: ${K_ERR[top[0]]} (${fa(Math.round(top[1]/a.ew*100))}٪). ${K_ERR_TIP[top[0]]}.`);
+    else if(a.wrongNoTag>=5) o.push('برای تحلیل دقیق‌تر، موقع ثبت تست «علت اصلی اشتباه‌ها» را هم انتخاب کن.');
+    if(a.mins>=600&&a.tests.length>=3&&a.m<s.target-20) o.push('ساعت مطالعه‌ات زیاد است ولی نتیجه‌ی تست‌ها خیلی پایین‌تر از هدف است؛ نسبت تست و مرور را بالا ببر و مطالعه‌ی صرفاً خواندنی را کم کن.');
+  }
+  if(a.focus!=null&&a.focus<3) o.push(`میانگین تمرکزی که ثبت کرده‌ای ${fa(a.focus.toFixed(1))} از ۵ است؛ جلسه‌ها را کوتاه‌تر کن و بین‌شان استراحت بگذار.`);
+  const wk=tps.filter(t=>(S.konkur.tests||[]).some(x=>x.topicId===t.id)).map(t=>({t,m:kTopicMastery(t.id)})).filter(x=>x.m<s.target).sort((x,y)=>x.m-y.m)[0];
+  if(wk) o.push(`📌 ضعیف‌ترین مبحث: ${kEsc(wk.t.name)} (${fa(wk.m)}٪) — اولویت بعدی‌ات.`);
+  return o;
+}
+let kAnOpen='';
+window.kAnToggle=id=>{ kAnOpen=kAnOpen===id?'':id; renderAnalysis(); };
+function kAnDetail(s,a){
+  const tps=(S.konkur.topics||[]).filter(t=>t.subjectId===s.id);
+  const stat=(l,v)=>`<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px;text-align:center;"><div style="font-size:13px;font-weight:700;">${v}</div><div style="font-size:10px;color:var(--muted);">${l}</div></div>`;
+  const notes=[...a.tests.filter(t=>t.note).map(t=>({d:t.date,i:'✏️',n:t.note})),...a.plans.filter(p=>p.note&&!p.testId).map(p=>({d:p.date,i:'📖',n:p.note}))].sort((x,y)=>y.d.localeCompare(x.d)).slice(0,5);
+  const topicRows=tps.map(t=>{ const tm=a.plans.filter(p=>p.topicId===t.id).reduce((x,p)=>x+p.minutes,0), n=(S.konkur.tests||[]).filter(x=>x.topicId===t.id).length;
+    return `<div class="study-plan-row" style="padding:6px 0;"><span style="flex:1;">${kEsc(t.name)}</span><span style="font-size:11px;color:var(--muted);">${n?fa(kTopicMastery(t.id))+'٪ · '+fa(n)+' تست':'بدون تست'} · ${kFmtMin(tm)} · ${kTopicInfo(t).split(' · ').pop()}</span></div>`; }).join('');
+  const recent=[...a.tests].reverse().slice(0,8).map(t=>{ const pr=Math.round(kRaw(t)), cls=pr>=70?'good':pr>=40?'mid':'bad', tp=t.topicId?kTopic(t.topicId):null;
+    return `<div class="test-item"><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;">${kJ(t.date)}${tp?' › '+kEsc(tp.name):''}</div><div style="font-size:11px;color:var(--muted);">${fa(t.correct)}✅ ${fa(t.wrong)}❌ از ${fa(t.total)}${t.minutes?' · '+kFmtMin(t.minutes):''}${t.err?' · '+K_ERR[t.err]:''}</div></div><span class="test-score ${cls}">${fa(pr)}٪</span><button class="btn btn-icon btn-sm" onclick="deleteTest('${t.id}')" style="color:var(--danger);">✕</button></div>`; }).join('');
+  return `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+      ${stat('مطالعه‌ی ۷ روز اخیر',kFmtMin(a.mins7))}${stat('سرعت تست',a.sec?fa(Math.round(a.sec))+' ثانیه/سوال':'—')}${stat('بی‌پاسخ / غلط',a.q?fa(Math.round(a.blank))+'٪ / '+fa(Math.round(a.wrongR))+'٪':'—')}
+    </div>
+    <div style="font-size:12px;line-height:1.9;">${kInsights(s,a).map(x=>`<div style="margin-bottom:4px;">• ${x}</div>`).join('')}</div>
+    ${tps.length?`<div style="font-size:12px;font-weight:700;margin:10px 0 4px;">مباحث</div>${topicRows}`:''}
+    ${notes.length?`<div style="font-size:12px;font-weight:700;margin:10px 0 4px;">اشکال‌ها و یادداشت‌های اخیر</div>${notes.map(x=>`<div style="font-size:11px;color:var(--muted);margin-bottom:3px;">${x.i} ${kJ(x.d)} — ${kEsc(x.n)}</div>`).join('')}`:''}
+    ${recent?`<div style="font-size:12px;font-weight:700;margin:10px 0 4px;">آخرین تست‌ها</div>${recent}`:''}
+  </div>`;
+}
+function renderAnalysis(){
+  renderProReview();
+  const el=$('#kAnalysisList'); if(!el) return;
+  const subs=S.konkur.subjects||[];
+  if(!subs.length){ el.innerHTML='<div class="empty-state"><div class="empty-icon">🔬</div>ابتدا در تب «درس‌ها» درس اضافه کن</div>'; return; }
+  el.innerHTML=subs.map(s=>{ const a=kAnalyze(s.id), open=kAnOpen===s.id;
+    return `<div class="subject-item"><div class="subject-header" style="cursor:pointer;" onclick="kAnToggle('${s.id}')">
+      <div class="subject-color" style="background:${s.color}"></div><span class="subject-name">${kEsc(s.name)}</span>
+      <span class="subject-mastery">${a.has?fa(a.m)+'٪':'بدون تست'}</span><span style="font-size:12px;color:var(--muted);">${open?'▲':'▼'}</span></div>
+      <div class="subject-stats"><span>⏱️ ${kFmtMin(a.mins)}</span><span>✏️ ${fa(a.tests.length)} تست (${fa(a.q)} سوال)</span><span>🎯 هدف ${fa(s.target)}٪</span></div>
+      ${open?kAnDetail(s,a):''}</div>`; }).join('');
+}
+function kRevAction(t,has){ const lp=t.lastPct;
+  if(!has) return '۵ تست برای سنجش سطح';
+  if(lp!=null&&lp<50) return '۱۰ تست + مرور اشتباه‌های قبلی';
+  if(lp!=null&&lp<70) return 'مرور نکات + ۵ تست';
+  return 'مرور سریع خلاصه (۱۰ تا ۱۵ دقیقه)'; }
+function renderProReview(){
+  const el=$('#kProReview'); if(!el) return;
+  const tps=S.konkur.topics||[];
+  if(!tps.length){ el.innerHTML='<div class="empty-state"><div class="empty-icon">🔁</div>برای مرور حرفه‌ای، در تب «درس‌ها» مبحث اضافه کن و موقع ثبت مطالعه یا تست، مبحث را انتخاب کن</div>'; return; }
+  const info=tps.map(t=>({t,d:kDueIn(t),has:(S.konkur.tests||[]).some(x=>x.topicId===t.id)}));
+  const due=info.filter(x=>x.d!==null&&x.d<=0).map(x=>({...x,pr:(-x.d)*2+(x.has?(100-kTopicMastery(x.t.id))/20:3)})).sort((a,b)=>b.pr-a.pr);
+  const soon=info.filter(x=>x.d!==null&&x.d>0&&x.d<=7).sort((a,b)=>a.d-b.d);
+  const gap=info.filter(x=>x.d!==null&&!x.has), fresh=info.filter(x=>x.d===null).length;
+  const nm=x=>`${kEsc(kSubject(x.t.subjectId)?.name||'?')} › ${kEsc(x.t.name)}`;
+  let h=`<div style="font-size:11px;color:var(--muted);line-height:1.8;margin-bottom:10px;">فاصله‌ی مرور مرحله‌به‌مرحله ۱، ۳، ۷، ۱۴ و ۳۰ روز است. اگر نمره‌ی آخرین تست یک مبحث زیر ۵۰٪ باشد مرورش ۱ روزه و اگر زیر ۷۰٪ باشد حداکثر ۳ روزه می‌شود. مطالعه‌ای که بعد از سررسید ثبت کنی هم یک مرور حساب می‌شود. ترتیب لیست بر اساس تأخیر و ضعف مبحث است.</div>`;
+  h+=`<div style="font-size:12px;font-weight:700;margin-bottom:4px;">📌 مرور امروز (${fa(due.length)} مبحث)</div>`;
+  h+=due.length?due.slice(0,8).map(x=>`<div class="study-plan-row"><div style="flex:1;"><div style="font-weight:700;font-size:13px;">${nm(x)}</div><div style="font-size:11px;color:var(--muted);">${x.d===0?'امروز':fa(-x.d)+' روز تأخیر'} · پیشنهاد: ${kRevAction(x.t,x.has)}</div></div><button class="btn btn-sm btn-primary" onclick="kReviewed('${x.t.id}')">✓ مرور شد</button></div>`).join('')+(due.length>8?`<div style="font-size:11px;color:var(--muted);">و ${fa(due.length-8)} مبحث دیگر</div>`:''):'<div style="font-size:12px;color:var(--muted);">مروری سررسید نشده است.</div>';
+  if(soon.length) h+=`<div style="font-size:12px;font-weight:700;margin:12px 0 4px;">🗓️ مرورهای ۷ روز آینده</div>`+soon.map(x=>`<div style="font-size:11px;color:var(--muted);margin-bottom:3px;">${kJ(kAddDays(today(),x.d))} (${fa(x.d)} روز دیگر): ${nm(x)}</div>`).join('');
+  if(gap.length) h+=`<div style="font-size:12px;font-weight:700;margin:12px 0 4px;">⚠️ مطالعه شده ولی هنوز تست نخورده</div><div style="font-size:11px;color:var(--muted);line-height:1.9;">${gap.slice(0,6).map(nm).join('، ')}${gap.length>6?' و ...':''}</div>`;
+  if(fresh) h+=`<div style="font-size:11px;color:var(--muted);margin-top:8px;">${fa(fresh)} مبحث هنوز شروع نشده است.</div>`;
+  el.innerHTML=h;
 }
 const kPlanDate = () => $('#kPlanDate')?.value || today();
 
@@ -3096,13 +3202,13 @@ $$('.ktab').forEach(btn=>{
     $$('.ktab').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
     const t=btn.dataset.ktab;
-    ['overview','subjects','tests','plan'].forEach(id=>{
+    ['overview','subjects','plan','analysis'].forEach(id=>{
       const el=$(`#ktab-${id}`);
       if(el) el.style.display=id===t?'':'none';
     });
     if(t==='overview') renderKonkurOverview();
     if(t==='subjects') renderSubjects();
-    if(t==='tests')    { renderTestHistory(); populateSubjectSelects(); }
+    if(t==='analysis') renderAnalysis();
     if(t==='plan')     { renderTodayPlan(); renderWeeklyChart(); populateSubjectSelects(); }
   };
 });
@@ -3221,122 +3327,101 @@ function updateTestPreview(){
   const el=$(id); if(el) el.oninput=updateTestPreview;
 });
 
-// set default test date
-const testDateEl=$('#kTestDate');
-if(testDateEl) testDateEl.value=today();
-
-// ── Add test ──────────────────────────────────────────────────────────────────
-$('#addTestBtn').onclick=()=>{
-  const subId=$('#kTestSubject').value;
-  if(!subId){ toast('ابتدا یه درس اضافه کن','error'); return; }
-  const total=parseInt($('#kTestTotal').value)||0;
-  const correct=parseInt($('#kTestCorrect').value)||0;
-  const wrong=parseInt($('#kTestWrong').value)||0;
-  if(!total||total<1){ toast('تعداد سوال را وارد کن','error'); return; }
-  if(correct<0||wrong<0){ toast('عدد منفی مجاز نیست','error'); return; }
-  if(correct+wrong>total){ toast('جمع درست و غلط از تعداد کل سوال بیشتر است','error'); return; }
-  const pct=Math.round(kRaw({total,correct,wrong}));
-  if(!S.konkur.tests) S.konkur.tests=[];
-  S.konkur.tests.push({
-    id:gid(), subjectId:subId,
-    date:$('#kTestDate').value||today(),
-    total,correct,wrong,pct,
-    note:$('#kTestNote').value.trim(),
-    topicId:$('#kTestTopic')?.value||''
-  });
-  const tpc=kTopic($('#kTestTopic')?.value);
-  if(tpc){ const td=$('#kTestDate').value||today();
-    if(!tpc.last||td>=tpc.last){ tpc.last=td; tpc.step=kP({total,correct,wrong})<50?0:Math.min((tpc.step||0)+1,4); } }
-  S.xp+=5;
-  save(); renderTestHistory(); renderKonkurOverview();
-  $('#kTestCorrect').value=''; $('#kTestWrong').value=''; $('#kTestNote').value='';
-  $('#kTestPreview').textContent='—';
-  toast(`✅ تست ثبت شد — درصد: ${fa(pct)}٪`,'success');
-};
-
-// ── Render test history ───────────────────────────────────────────────────────
-function renderTestHistory(){
-  const hist=$('#testHistory');
-  const filter=$('#kTestFilter')?.value||'';
-  let tests=kByDate(S.konkur.tests||[]).reverse();
-  if(filter) tests=tests.filter(t=>t.subjectId===filter);
-  if(!tests.length){
-    hist.innerHTML='<div class="empty-state"><div class="empty-icon">✏️</div>هنوز تستی ثبت نشده</div>';
-    return;
-  }
-  hist.innerHTML=tests.slice(0,100).map(t=>{
-    const sub=kSubject(t.subjectId);
-    const pr=Math.round(kRaw(t));
-    const cls=pr>=70?'good':pr>=40?'mid':'bad';
-    return `<div class="test-item">
-      <div style="width:10px;height:10px;border-radius:50%;background:${sub?.color||'#888'};flex-shrink:0;"></div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-weight:700;font-size:13px;">${kEsc(sub?.name||'نامشخص')}${t.topicId&&kTopic(t.topicId)?' › '+kEsc(kTopic(t.topicId).name):''}</div>
-        <div style="font-size:11px;color:var(--muted);">
-          ${kJ(t.date)} &nbsp;|&nbsp; ${fa(t.correct)}✅ ${fa(t.wrong)}❌ از ${fa(t.total)}
-          ${t.note?`&nbsp;|&nbsp; ${kEsc(t.note)}`:''}
-        </div>
-      </div>
-      <span class="test-score ${cls}">${fa(pr)}٪</span>
-      <button class="btn btn-icon btn-sm" onclick="deleteTest('${t.id}')" style="color:var(--danger);">✕</button>
-    </div>`;
-  }).join('');
+// ── ثبت واحد مطالعه / تست ──
+let kKind='study';
+function kSetKind(k){
+  kKind=k;
+  $$('#kKindBox button').forEach(b=>b.classList.toggle('btn-primary',b.dataset.k===k));
+  $('#kTestBox').style.display=k==='test'?'':'none';
+  $('#kStudyBox').style.display=k==='study'?'':'none';
+  $('#addPlanBtn').textContent=k==='test'?'✏️ ثبت تست':'➕ ثبت مطالعه';
 }
-$('#kTestFilter')?.addEventListener('change',renderTestHistory);
+function renderTestHistory(){ renderAnalysis(); }   // سازگاری با فراخوانی‌های قبلی
 
 window.deleteTest=id=>{
-  S.konkur.tests=(S.konkur.tests||[]).filter(t=>t.id!==id);
-  save(); renderTestHistory(); renderKonkurOverview();
-  toast('🗑️ تست حذف شد','info');
+  const t=(S.konkur.tests||[]).find(x=>x.id===id); if(!t) return;
+  if(t.xp) S.xp=Math.max(0,S.xp-t.xp);
+  const pl=(S.konkur.plans||[]).find(p=>p.testId===id);
+  if(pl){ if(pl.xp) S.xp=Math.max(0,S.xp-pl.xp); S.konkur.plans=S.konkur.plans.filter(p=>p.id!==pl.id); }
+  S.konkur.tests=S.konkur.tests.filter(x=>x.id!==id);
+  save(); refreshMetrics(); renderAnalysis(); renderTodayPlan(); renderWeeklyChart(); renderKonkurOverview();
+  toast('🗑️ تست (و زمان مطالعه‌ی همراهش) حذف شد','info');
 };
 
 // ── Today plan ────────────────────────────────────────────────────────────────
 $('#addPlanBtn').onclick=()=>{
   const subId=$('#kPlanSubject').value;
   if(!subId){ toast('ابتدا یه درس اضافه کن','error'); return; }
+  const isTest=kKind==='test';
   const h=parseInt($('#kPlanHours').value)||0, m=parseInt($('#kPlanMinutes').value)||0;
   if(h<0||m<0||m>59){ toast('دقیقه باید بین ۰ تا ۵۹ باشد','error'); return; }
-  const mins=h*60+m;
-  if(mins<1){ toast('مدت مطالعه را وارد کن','error'); return; }
-  const pd=kPlanDate();
-  if(pd>today()){ toast('برای روز آینده نمی‌شود مطالعه ثبت کرد','error'); return; }
+  const mins=h*60+m, pd=kPlanDate();
+  if(pd>today()){ toast('برای روز آینده نمی‌شود ثبت کرد','error'); return; }
+  let total=0,correct=0,wrong=0;
+  if(isTest){
+    total=parseInt($('#kTestTotal').value)||0; correct=parseInt($('#kTestCorrect').value)||0; wrong=parseInt($('#kTestWrong').value)||0;
+    if(total<1){ toast('تعداد سوال را وارد کن','error'); return; }
+    if(correct<0||wrong<0){ toast('عدد منفی مجاز نیست','error'); return; }
+    if(correct+wrong>total){ toast('جمع درست و غلط از تعداد کل سوال بیشتر است','error'); return; }
+  } else if(mins<1){ toast('مدت مطالعه را وارد کن','error'); return; }
   if(!S.konkur.plans) S.konkur.plans=[];
+  if(!S.konkur.tests) S.konkur.tests=[];
   const dayTot=S.konkur.plans.filter(p=>p.done&&p.date===pd).reduce((a,p)=>a+p.minutes,0);
-  if(dayTot+mins>1440){ toast('جمع مطالعه‌ی یک روز از ۲۴ ساعت بیشتر می‌شود','error'); return; }
-  const xp=Math.min(20,Math.round(mins/6)), topicId=$('#kPlanTopic').value||'';
-  S.konkur.plans.push({ id:gid(), date:pd, subjectId:subId, topicId, minutes:mins, note:$('#kPlanNote').value.trim(), done:true, xpGiven:true, xp });
-  S.xp+=xp;
-  const tp=kTopic(topicId); if(tp&&!tp.last){ tp.last=pd; tp.step=0; } // اولین مطالعه‌ی مبحث، چرخه‌ی مرور را شروع می‌کند
-  save(); refreshMetrics(); renderTodayPlan(); renderWeeklyChart(); renderKonkurOverview();
-  $('#kPlanHours').value=''; $('#kPlanMinutes').value=''; $('#kPlanNote').value='';
-  toast('✅ مطالعه ثبت شد','success');
+  if(mins>0&&dayTot+mins>1440){ toast('جمع زمان یک روز از ۲۴ ساعت بیشتر می‌شود','error'); return; }
+  const topicId=$('#kPlanTopic').value||'', note=$('#kPlanNote').value.trim();
+  let test=null, plan=null;
+  if(isTest){
+    test={ id:gid(), subjectId:subId, date:pd, total, correct, wrong, pct:Math.round(kRaw({total,correct,wrong})), note, topicId,
+      minutes:mins, err:$('#kTestErr').value||'', xp:5 };
+    S.konkur.tests.push(test); S.xp+=5;
+  }
+  if(mins>0){
+    const xp=Math.min(20,Math.round(mins/6));
+    plan={ id:gid(), date:pd, subjectId:subId, topicId, minutes:mins, note, done:true, xpGiven:true, xp, kind:isTest?'test':'study' };
+    if(test){ plan.testId=test.id; test.planId=plan.id; }
+    else if($('#kPlanFocus').value) plan.focus=+$('#kPlanFocus').value;
+    S.konkur.plans.push(plan); S.xp+=xp;
+  }
+  const tp=kTopic(topicId);
+  if(tp){ if(isTest) kTopicTest(tp,pd,kP(test)); else kTopicStudy(tp,pd); }
+  save(); refreshMetrics(); renderTodayPlan(); renderWeeklyChart(); renderKonkurOverview(); renderSubjects();
+  ['kPlanHours','kPlanMinutes','kPlanNote','kTestCorrect','kTestWrong'].forEach(id=>{ $('#'+id).value=''; });
+  $('#kTestErr').value=''; $('#kPlanFocus').value=''; $('#kTestPreview').textContent='—';
+  toast(isTest?`✅ تست ثبت شد — درصد: ${fa(test.pct)}٪`:'✅ مطالعه ثبت شد','success');
 };
 
 function renderTodayPlan(){
   renderReviews();
   const el=$('#todayPlan'); if(!el) return;
-  const pd=kPlanDate(), all=(S.konkur.plans||[]).filter(p=>p.date===pd);
-  const logs=all.filter(p=>p.done), old=all.filter(p=>!p.done);
+  const pd=kPlanDate(), allP=(S.konkur.plans||[]).filter(p=>p.date===pd);
+  const logs=allP.filter(p=>p.done), old=allP.filter(p=>!p.done);
+  const dayTests=(S.konkur.tests||[]).filter(t=>t.date===pd);
+  const orphan=dayTests.filter(t=>!t.planId&&!allP.some(p=>p.testId===t.id));
   const fmt=m=>{ const h=Math.floor(m/60), r=m%60; return h?`${fa(h)} ساعت${r?' و '+fa(r)+' دقیقه':''}`:`${fa(r)} دقیقه`; };
-  const tot=logs.reduce((a,p)=>a+p.minutes,0);
+  const tot=logs.reduce((a,p)=>a+p.minutes,0), qs=dayTests.reduce((a,t)=>a+t.total,0);
   let wk=0; for(let i=0;i<7;i++){ const d=new Date(); d.setDate(d.getDate()-i); const ds=dateStr(d);
     wk+=(S.konkur.plans||[]).filter(p=>p.done&&p.date===ds).reduce((a,q)=>a+q.minutes,0); }
-  const row=(p,isOld)=>{ const sub=kSubject(p.subjectId), tp=p.topicId?kTopic(p.topicId):null;
+  const tInfo=t=>t?` — ✏️ تست ${fa(Math.round(kRaw(t)))}٪ (${fa(t.correct)}✅ ${fa(t.wrong)}❌ از ${fa(t.total)})`:'';
+  const row=(p,isOld)=>{ const sub=kSubject(p.subjectId), tp=p.topicId?kTopic(p.topicId):null, t=p.testId?(S.konkur.tests||[]).find(x=>x.id===p.testId):null;
     return `<div class="study-plan-row" ${isOld?'style="opacity:.6;"':''}>
       <div class="plan-dot" style="background:${sub?.color||'#888'}"></div>
       <div style="flex:1;">
         <span style="font-weight:700;">${kEsc(sub?.name||'?')}${tp?' › '+kEsc(tp.name):''}</span>
-        <span style="font-size:11px;color:var(--muted);margin-right:6px;">${fmt(p.minutes)}${p.note?' — '+kEsc(p.note):''}${isOld?' — برنامه‌ی قدیمی (انجام نشده)':''}</span>
+        <span style="font-size:11px;color:var(--muted);margin-right:6px;">${p.testId?'':'📖 '}${fmt(p.minutes)}${tInfo(t)}${p.note?' — '+kEsc(p.note):''}${isOld?' — برنامه‌ی قدیمی (انجام نشده)':''}</span>
       </div>
       ${isOld?`<button class="btn btn-sm" onclick="togglePlan('${p.id}',true)">✓ انجام شد</button>`:''}
       <button class="btn btn-icon btn-sm" onclick="deletePlan('${p.id}')" style="color:var(--danger);">✕</button>
     </div>`; };
+  const trow=t=>{ const sub=kSubject(t.subjectId), tp=t.topicId?kTopic(t.topicId):null;
+    return `<div class="study-plan-row"><div class="plan-dot" style="background:${sub?.color||'#888'}"></div><div style="flex:1;"><span style="font-weight:700;">${kEsc(sub?.name||'?')}${tp?' › '+kEsc(tp.name):''}</span><span style="font-size:11px;color:var(--muted);margin-right:6px;">${tInfo(t)}${t.note?' — '+kEsc(t.note):''} (بدون زمان)</span></div><button class="btn btn-icon btn-sm" onclick="deleteTest('${t.id}')" style="color:var(--danger);">✕</button></div>`; };
+  const any=allP.length||orphan.length;
   el.innerHTML=`
-    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:10px;padding:0 2px;">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:12px;color:var(--muted);margin-bottom:10px;padding:0 2px;">
       <span>⏱️ این روز: ${fmt(tot)}</span>
+      <span>✏️ ${fa(qs)} سوال تست</span>
       <span>📅 ۷ روز اخیر: ${fmt(wk)}</span>
     </div>
-    ${all.length?logs.map(p=>row(p,false)).join('')+old.map(p=>row(p,true)).join(''):'<div class="empty-state"><div class="empty-icon">⏱️</div>برای این روز مطالعه‌ای ثبت نشده</div>'}`;
+    ${any?logs.map(p=>row(p,false)).join('')+orphan.map(trow).join('')+old.map(p=>row(p,true)).join(''):'<div class="empty-state"><div class="empty-icon">⏱️</div>برای این روز چیزی ثبت نشده</div>'}`;
 }
 
 window.togglePlan=(id,done)=>{
@@ -3347,6 +3432,7 @@ window.togglePlan=(id,done)=>{
 
 window.deletePlan=id=>{
   const p=(S.konkur.plans||[]).find(x=>x.id===id);
+  if(p&&p.testId) return window.deleteTest(p.testId);   // زمان تست همراه خود تست حذف می‌شود
   if(p&&p.xp) S.xp=Math.max(0,S.xp-p.xp); // امتیاز همان ثبت برگردانده می‌شود
   S.konkur.plans=(S.konkur.plans||[]).filter(x=>x.id!==id);
   save(); refreshMetrics(); renderTodayPlan(); renderWeeklyChart(); renderKonkurOverview();
@@ -3696,10 +3782,9 @@ function drawTrendChart(){
 
 // ── init: انتخابگرهای تاریخ شمسی، پشتیبان‌گیری، بازرسم نمودارها ──────────────
 const kExamPick=kPicker('kExamPickBox','kExamDateInput',iso=>{ S.konkur.examDate=iso; save(); renderKonkurOverview(); });
-const kTestPick=kPicker('kTestPickBox','kTestDate',null);
 const kPlanPick=kPicker('kPlanPickBox','kPlanDate',()=>renderTodayPlan());
-kExamPick?.set(S.konkur.examDate); kTestPick?.set(today()); kPlanPick?.set(today());
-$('#kTestSubject')?.addEventListener('change',kFillTopics);
+kExamPick?.set(S.konkur.examDate); kPlanPick?.set(today());
+$$('#kKindBox button').forEach(b=>{ b.onclick=()=>kSetKind(b.dataset.k); }); kSetKind('study');
 $('#kPlanSubject')?.addEventListener('change',kFillTopics);
 $('#kCutoff')?.addEventListener('change',e=>{ const v=parseFloat(e.target.value); S.konkur.cutoff=(v>0&&v<=100)?v:0; save(); renderGoal(); });
 ['kTrendSub','kTrendRange'].forEach(id=>$('#'+id)?.addEventListener('change',drawTrendChart));
