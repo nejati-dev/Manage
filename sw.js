@@ -1,6 +1,6 @@
 // LifeOS Service Worker
 // نسخه cache رو هر بار که HTML آپدیت می‌کنی عوض کن تا کاربران نسخه جدید رو بگیرن
-const CACHE_VERSION = 'lifeos-v8';
+const CACHE_VERSION = 'lifeos-v9';
 const ASSETS = [
   './',
   './index.html',

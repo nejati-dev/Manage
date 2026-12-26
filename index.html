@@ -1297,11 +1297,28 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📊 آمار مطالعه این هفته</div>
+            <div class="card-title">📊 آمار مطالعه</div>
           </div>
-          <div class="chart-wrap" style="height:180px;">
+          <div id="kStudyMode" style="display:flex;gap:6px;margin-bottom:10px;">
+            <button class="btn btn-sm btn-primary" data-m="week" style="flex:1;justify-content:center;">📅 هفته</button>
+            <button class="btn btn-sm" data-m="all" style="flex:1;justify-content:center;">📈 کل روزها</button>
+          </div>
+          <div id="kWeekNav" style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-sm" id="kWkPrev">⏮ هفته قبل</button>
+            <span id="kWkLabel" style="font-size:12px;text-align:center;flex:1;"></span>
+            <button class="btn btn-sm" id="kWkNext">هفته بعد ⏭</button>
+          </div>
+          <div class="chart-wrap" style="height:230px;">
             <canvas id="chartWeekly"></canvas>
           </div>
+          <div id="kStudySummary" style="font-size:12px;line-height:1.9;margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📈 مقایسه و پیشرفت</div>
+          </div>
+          <div id="kStudyCompare"></div>
         </div>
       </div>
 
@@ -3439,22 +3456,103 @@ window.deletePlan=id=>{
 };
 
 // ── Weekly study chart ────────────────────────────────────────────────────────
+// نمودار ستونی سه‌بعدی؛ رنگ متن‌ها از تم فعلی گرفته می‌شود و برای خوانایی روی هر پس‌زمینه‌ای حاشیه‌ی هم‌رنگ پس‌زمینه دارند
+function drawStudyChart(canvas,labels,data){
+  const dpr=window.devicePixelRatio||1, W=canvas.parentElement.clientWidth||300, H=parseInt(canvas.parentElement.style.height)||230;
+  canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d'); ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
+  const C=getChartColors(); let col=C.accent; if(!/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(col)) col='#58a6ff';
+  const shade=(hex,f)=>{ let c=hex.replace('#',''); if(c.length===3) c=c.split('').map(x=>x+x).join('');
+    let [r,g,b]=[0,2,4].map(k=>parseInt(c.substr(k,2),16));
+    [r,g,b]=f>=1?[r,g,b].map(v=>Math.round(v+(255-v)*(f-1))):[r,g,b].map(v=>Math.round(v*f));
+    return `rgb(${r},${g},${b})`; };
+  const n=labels.length, pad={top:28,right:16,bottom:42,left:34}, cW=W-pad.left-pad.right, cH=H-pad.top-pad.bottom;
+  const maxH=Math.max(1,Math.max(0,...data)/60);
+  const step=[0.5,1,2,3,4,5,6,8,10,12,16,20,24,40,60,100,200,400].find(s=>maxH/s<=4)||400;
+  const axMax=step*Math.ceil(maxH/step), ticks=Math.round(axMax/step), base=pad.top+cH;
+  ctx.lineWidth=1; ctx.font='10px Vazirmatn,sans-serif';
+  for(let i=0;i<=ticks;i++){ const v=i*step, y=pad.top+cH*(1-v/axMax);
+    ctx.strokeStyle=C.border; ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+cW,y); ctx.stroke();
+    ctx.fillStyle=C.muted; ctx.textAlign='right'; ctx.fillText(fa(+v.toFixed(1)),pad.left-5,y+3); }
+  const gap=cW/n, bw=Math.min(gap*0.55,38), d=Math.min(9,bw*0.28);
+  data.forEach((mn,i)=>{
+    const x=pad.left+gap*i+gap/2-d/2, h=mn/60/axMax*cH, y=base-h;
+    if(h>0){
+      ctx.fillStyle='rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x+d/2,base+1,bw*0.62,3,0,0,Math.PI*2); ctx.fill();
+      const g=ctx.createLinearGradient(0,y,0,base); g.addColorStop(0,shade(col,1.12)); g.addColorStop(1,shade(col,0.78));
+      ctx.fillStyle=g; ctx.fillRect(x-bw/2,y,bw,h);                                                   // وجه جلو
+      ctx.fillStyle=shade(col,0.55); ctx.beginPath(); ctx.moveTo(x+bw/2,y); ctx.lineTo(x+bw/2+d,y-d); ctx.lineTo(x+bw/2+d,base-d); ctx.lineTo(x+bw/2,base); ctx.closePath(); ctx.fill(); // وجه کناری
+      ctx.fillStyle=shade(col,1.4); ctx.beginPath(); ctx.moveTo(x-bw/2,y); ctx.lineTo(x+bw/2,y); ctx.lineTo(x+bw/2+d,y-d); ctx.lineTo(x-bw/2+d,y-d); ctx.closePath(); ctx.fill(); // وجه بالا
+      const hh=Math.floor(mn/60), mm=Math.round(mn%60);
+      const txt=n>10?fa(+(mn/60).toFixed(1)):`${fa(hh)}:${fa(String(mm).padStart(2,'0'))}`;
+      ctx.font=`bold ${n>10?9:11}px Vazirmatn,sans-serif`; ctx.textAlign='center';
+      ctx.lineJoin='round'; ctx.lineWidth=3; ctx.strokeStyle=C.bg; ctx.strokeText(txt,x+d/2,y-d-5);
+      ctx.fillStyle=C.text; ctx.fillText(txt,x+d/2,y-d-5); ctx.lineWidth=1;
+    }
+    ctx.fillStyle=C.muted; ctx.textAlign='center';
+    ctx.font='bold 11px Vazirmatn,sans-serif'; ctx.fillText(labels[i][0],x+d/2,H-24);
+    ctx.font='9px Vazirmatn,sans-serif'; ctx.fillText(labels[i][1]||'',x+d/2,H-11);
+  });
+}
+
+// ── آمار و مقایسه‌ی مطالعه ──
+let kWkOff=0, kStMode='week';
+const kWD=['ی','د','س','چ','پ','ج','ش'];   // getDay: ۰ = یکشنبه
+const kISOg=g=>`${g[0]}-${String(g[1]).padStart(2,'0')}-${String(g[2]).padStart(2,'0')}`;
+const kHM=mn=>{ const h=Math.floor(mn/60), r=Math.round(mn%60); return h?`${fa(h)} ساعت${r?' و '+fa(r)+' دقیقه':''}`:`${fa(r)} دقیقه`; };
+function kMinMap(){ const m={}; (S.konkur.plans||[]).forEach(p=>{ if(p.done&&p.minutes>0) m[p.date]=(m[p.date]||0)+p.minutes; }); return m; }
+const kSum=(map,startISO,n)=>{ let s=0; for(let i=0;i<n;i++) s+=map[kAddDays(startISO,i)]||0; return s; };
+const kSinceSat=iso=>{ const q=kParse(iso); return (new Date(q[0],q[1]-1,q[2],12).getDay()+1)%7; };   // روز از شنبه (هفته از شنبه شروع می‌شود)
+const kWeekStartOf=iso=>kAddDays(iso,-kSinceSat(iso));
+function kVerdict(c,p,early){
+  if(!c&&!p) return 'هنوز چیزی ثبت نشده است.';
+  if(!p) return '🆕 در دوره‌ی قبل چیزی ثبت نشده بود؛ مقایسه‌ای ممکن نیست.';
+  const d=(c-p)/p*100, s=`${d>=0?'+':'−'}${fa(Math.round(Math.abs(d)))}٪`;
+  const t=d>=10?`✅ پیشرفت داشته‌ای (${s})`:d<=-10?`📉 کمتر از دوره‌ی قبل بوده (${s})`:`➖ تقریباً مثل دوره‌ی قبل (${s})`;
+  return t+(early?' — هنوز زود است و با گذشت روزهای بیشتر دقیق‌تر می‌شود.':'');
+}
 function renderWeeklyChart(){
-  const canvas=$('#chartWeekly');
-  if(!canvas) return;
-  const labels=[];
-  const data=[];
-  for(let i=6;i>=0;i--){
-    const d=new Date(); d.setDate(d.getDate()-i);
-    const ds=dateStr(d);
-    const mins=(S.konkur.plans||[])
-      .filter(p=>p.date===ds&&p.done)
-      .reduce((a,p)=>a+p.minutes,0);
-    const [jy,jm,jd]=J.toJalali(d.getFullYear(),d.getMonth()+1,d.getDate());
-    labels.push(fa(jd)+'/'+fa(jm));
-    data.push(Math.round(mins/60*10)/10);
+  const canvas=$('#chartWeekly'); if(!canvas) return;
+  const map=kMinMap(), dates=Object.keys(map).sort(), first=dates[0]||null, t=today();
+  $$('#kStudyMode button').forEach(b=>b.classList.toggle('btn-primary',b.dataset.m===kStMode));
+  $('#kWeekNav').style.display=kStMode==='week'?'flex':'none';
+  const best=()=>{ let b=null; dates.forEach(k=>{ if(!b||map[k]>map[b]) b=k; }); return b; };
+  let labels=[], data=[], sum='';
+  if(kStMode==='week'){
+    const cur=kWeekStartOf(t), st=kAddDays(cur,7*kWkOff), en=kAddDays(st,6);
+    for(let i=0;i<7;i++){ const iso=kAddDays(st,i), q=kParse(iso), [,jm,jd]=J.toJalali(q[0],q[1],q[2]);
+      labels.push([kWD[new Date(q[0],q[1]-1,q[2],12).getDay()],fa(jd)+'/'+fa(jm)]); data.push(map[iso]||0); }
+    $('#kWkLabel').textContent=`${kJ(st)} تا ${kJ(en)}${kWkOff===0?' (این هفته)':kWkOff===-1?' (هفته قبل)':''}`;
+    $('#kWkPrev').disabled=!first||kAddDays(st,-1)<first; $('#kWkNext').disabled=kWkOff>=0;
+    const tot=data.reduce((a,x)=>a+x,0), days=kWkOff===0?kSinceSat(t)+1:7, act=data.filter(x=>x>0).length;
+    const bi=data.indexOf(Math.max(...data));
+    sum=`جمع این هفته: <b>${kHM(tot)}</b> · میانگین روزانه: ${kHM(tot/days)}${kWkOff===0?' (تا امروز)':''}<br>روزهای فعال: ${fa(act)} از ${fa(days)}`+(tot>0?` · بهترین روز: ${kJ(kAddDays(st,bi))} (${kHM(data[bi])})`:'');
+  } else {
+    let ws=first?kWeekStartOf(first):kWeekStartOf(t); const cw=kWeekStartOf(t), all=[];
+    while(ws<=cw){ all.push(ws); ws=kAddDays(ws,7); }
+    const shown=all.slice(-26);
+    shown.forEach(w=>{ const q=kParse(w), [,jm,jd]=J.toJalali(q[0],q[1],q[2]); labels.push([fa(jd)+'/'+fa(jm),'']); data.push(kSum(map,w,7)); });
+    const tot=dates.reduce((a,k)=>a+map[k],0);
+    $('#kWkLabel').textContent='';
+    if(!first) sum='هنوز مطالعه‌ای ثبت نشده است.';
+    else { const span=kDaysLeft(first)*-1+1, b=best();
+      sum=`هر ستون یک هفته است (از ${kJ(shown[0])}${all.length>26?'، فقط ۲۶ هفته‌ی آخر':''}).<br>مجموع کل: <b>${kHM(tot)}</b> در ${fa(dates.length)} روز فعال<br>میانگین هر روز فعال: ${kHM(tot/dates.length)} · میانگین هر روز تقویمی از اولین ثبت (${fa(span)} روز): ${kHM(tot/span)}<br>بهترین روز: ${kJ(b)} (${kHM(map[b])})`; }
   }
-  drawBarChart(canvas,labels,data,'ساعت مطالعه','#58a6ff');
+  drawStudyChart(canvas,labels,data);
+  $('#kStudySummary').innerHTML=sum;
+
+  // مقایسه: هفته با هفته‌ی قبل و ماه شمسی با ماه قبل، در همان تعداد روزِ سپری‌شده (مقایسه‌ی منصفانه)
+  const el=$('#kStudyCompare'); if(!el) return;
+  const cw=kWeekStartOf(t), pw=kAddDays(cw,-7), elapsed=kSinceSat(t)+1;
+  const wc=kSum(map,cw,elapsed), wp=kSum(map,pw,elapsed), wpFull=kSum(map,pw,7);
+  const q=kParse(t), [jy,jm,jd]=J.toJalali(q[0],q[1],q[2]);
+  const pm=jm===1?12:jm-1, py=jm===1?jy-1:jy, pl=J.daysInMonth(py,pm), cmp=Math.min(jd,pl);
+  const cs=kISOg(J.toGregorian(jy,jm,1)), ps=kISOg(J.toGregorian(py,pm,1));
+  const mc=kSum(map,cs,jd), mp=kSum(map,ps,cmp), mpFull=kSum(map,ps,pl);
+  const block=(title,l1,l2,l3,v)=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);"><div style="font-weight:700;font-size:13px;margin-bottom:4px;">${title}</div><div style="font-size:12px;line-height:1.9;">${l1}<br>${l2}<br>${v}</div><div style="font-size:11px;color:var(--muted);">${l3}</div></div>`;
+  el.innerHTML=
+    block('این هفته در برابر هفته‌ی قبل',`این هفته تا امروز (${fa(elapsed)} روز): <b>${kHM(wc)}</b>`,`هفته‌ی قبل در همین ${fa(elapsed)} روز: <b>${kHM(wp)}</b>`,`مجموع کامل هفته‌ی قبل: ${kHM(wpFull)}`,kVerdict(wc,wp,elapsed<=2))+
+    block(`${J.monthName(jm)} در برابر ${J.monthName(pm)}`,`${J.monthName(jm)} تا امروز (${fa(jd)} روز): <b>${kHM(mc)}</b>`,`${J.monthName(pm)} در ${fa(cmp)} روز اول: <b>${kHM(mp)}</b>`,`مجموع کامل ${J.monthName(pm)}: ${kHM(mpFull)}`,kVerdict(mc,mp,jd<=4));
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
@@ -3542,8 +3640,9 @@ function renderKonkurOverview(){
 
 // ── Charts (pure canvas, no library) ──────────────────────────────────────────
 function getChartColors() {
-  const style = getComputedStyle(document.documentElement);
+  const style = getComputedStyle(document.body);   // data-theme روی body است؛ خواندن از html همیشه رنگ تم تاریک می‌داد
   return {
+    accent: style.getPropertyValue('--accent').trim() || '#58a6ff',
     text:   style.getPropertyValue('--text').trim()   || '#e6edf3',
     muted:  style.getPropertyValue('--muted').trim()  || '#7d8590',
     border: style.getPropertyValue('--border').trim() || '#30363d',
@@ -3785,6 +3884,9 @@ const kExamPick=kPicker('kExamPickBox','kExamDateInput',iso=>{ S.konkur.examDate
 const kPlanPick=kPicker('kPlanPickBox','kPlanDate',()=>renderTodayPlan());
 kExamPick?.set(S.konkur.examDate); kPlanPick?.set(today());
 $$('#kKindBox button').forEach(b=>{ b.onclick=()=>kSetKind(b.dataset.k); }); kSetKind('study');
+$$('#kStudyMode button').forEach(b=>{ b.onclick=()=>{ kStMode=b.dataset.m; renderWeeklyChart(); }; });
+$('#kWkPrev').onclick=()=>{ kWkOff--; renderWeeklyChart(); };
+$('#kWkNext').onclick=()=>{ if(kWkOff<0){ kWkOff++; renderWeeklyChart(); } };
 $('#kPlanSubject')?.addEventListener('change',kFillTopics);
 $('#kCutoff')?.addEventListener('change',e=>{ const v=parseFloat(e.target.value); S.konkur.cutoff=(v>0&&v<=100)?v:0; save(); renderGoal(); });
 ['kTrendSub','kTrendRange'].forEach(id=>$('#'+id)?.addEventListener('change',drawTrendChart));
