@@ -1076,6 +1076,11 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
           <div style="font-size:10px;color:var(--muted);margin-top:6px;">رتبه و تراز واقعی به رقبا و سختی آزمون بستگی دارد و از داده‌های خودت قابل محاسبه نیست؛ اینجا فقط با درصد هدفی که خودت وارد می‌کنی مقایسه می‌شود.</div>
         </div>
 
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-header"><div class="card-title">🎯 بیشترین اثر روی آمادگی کل</div></div>
+          <div id="kImpact" style="font-size:12px;line-height:1.9;"></div>
+        </div>
+
         <div class="grid3" style="margin-bottom:14px;">
           <div class="konkur-stat-card">
             <div class="konkur-stat-val" id="kStatTotal">۰</div>
@@ -1109,22 +1114,30 @@ hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
           <div class="card-header">
             <div class="card-title">📈 درصد تسلط هر درس</div>
           </div>
-          <div class="chart-wrap" style="height:220px;">
+          <div class="chart-wrap" style="height:240px;">
             <canvas id="chartMastery"></canvas>
           </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:4px;">خط‌چین روی هر ستون = هدف همان درس</div>
         </div>
 
         <div class="card">
           <div class="card-header">
             <div class="card-title">📉 روند تست در طول زمان</div>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <select id="kTrendMode" style="width:120px;font-size:12px;"><option value="tests">تک‌تک تست‌ها</option><option value="week">میانگین هفتگی</option></select>
               <select id="kTrendSub" style="width:110px;font-size:12px;"></select>
               <select id="kTrendRange" style="width:100px;font-size:12px;"><option value="all">همه</option><option value="30">۳۰ روز اخیر</option><option value="10">۱۰ تست آخر</option></select>
             </div>
           </div>
-          <div class="chart-wrap" style="height:200px;">
+          <div class="chart-wrap" style="height:250px;">
             <canvas id="chartTrend"></canvas>
           </div>
+          <div id="kTrendStats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">🗓️ تقویم مطالعه (۱۶ هفته‌ی اخیر)</div></div>
+          <div id="kHeat"></div>
         </div>
 
         <div class="card">
@@ -2986,11 +2999,14 @@ const kRaw = t => t.total>0 ? (t.correct-(t.wrong||0)/3)/t.total*100 : 0;
 const kP = t => Math.max(0, Math.min(100, kRaw(t)));
 const kByDate = a => [...a].sort((x,y)=>(x.date||'').localeCompare(y.date||'') || (x.id>y.id?1:-1));
 // تسلط = میانگین ۵ تست آخر (بر اساس تاریخ، نه ترتیب ثبت)، وزن‌دار با تعداد سوال هر تست
-function kMastery(subId, upto) {
+function kMasteryF(subId, upto) {
   const last = kByDate((S.konkur.tests||[]).filter(t=>t.subjectId===subId&&(!upto||t.date<=upto))).slice(-5);
   const q = last.reduce((a,t)=>a+t.total,0);
-  return q ? Math.round(last.reduce((a,t)=>a+kP(t)*t.total,0)/q) : 0;
+  return q ? last.reduce((a,t)=>a+kP(t)*t.total,0)/q : 0;
 }
+function kMastery(subId, upto) { return Math.round(kMasteryF(subId, upto)); }
+const kN2 = v => fa(+(+v).toFixed(2));   // تا دو رقم اعشار، بدون صفرهای اضافه
+const kTierCol = p => p>=70?'#3fb950':p>=40?'#d29922':'#f85149';
 const kHas = id => (S.konkur.tests||[]).some(t=>t.subjectId===id);
 const kWeight = s => s.coef>0 ? s.coef : ({high:3,mid:2,low:1}[s.prio]||1);
 function kParse(iso){ const p=String(iso||'').split('-').map(Number); return p.length===3&&p.every(Number.isFinite)?p:null; }
@@ -3057,7 +3073,9 @@ function kOverallAt(upto){
   const subs=S.konkur.subjects||[], tw=subs.reduce((a,s)=>a+kWeight(s),0);
   return tw?subs.reduce((a,s)=>a+kMastery(s.id,upto)*kWeight(s),0)/tw:0;
 }
+let kSlope=null;
 function renderGoal(){
+  kSlope=null;
   const out=$('#kGoalOut'); if(!out) return;
   const inp=$('#kCutoff'); if(inp&&document.activeElement!==inp) inp.value=S.konkur.cutoff||'';
   const cut=S.konkur.cutoff||0, now=kOverallAt(), h=[];
@@ -3068,10 +3086,13 @@ function renderGoal(){
   if(pts.length>=3){
     const n=pts.length, mx=pts.reduce((a,p)=>a+p[0],0)/n, my=pts.reduce((a,p)=>a+p[1],0)/n;
     const den=pts.reduce((a,p)=>a+(p[0]-mx)**2,0), sl=den?pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/den:0;
-    let t=`📈 روند هفته‌های اخیر: ${sl>=0?'+':''}${fa(sl.toFixed(1))} امتیاز در هفته`;
+    kSlope=sl;
+    let t=`📈 روند هفته‌های اخیر: ${sl>=0?'+':'−'}${kN2(Math.abs(sl))} امتیاز در هفته`;
     if(left>0) t+=` ← با همین روند حدود ${fa(Math.round(Math.max(0,Math.min(100,now+sl*left/7))))}٪ تا روز کنکور (تخمین خطی ساده، نه پیش‌بینی قطعی)`;
     h.push(t);
   } else h.push('📈 برای نمایش روند، تست‌هایی در حداقل ۳ هفته‌ی مختلف لازم است.');
+  if(cut>0&&left>0&&now<cut){ const need=(cut-now)/(left/7);
+    h.push(`⏳ ${fa(left)} روز تا کنکور مانده؛ برای رسیدن به درصد هدف باید آمادگی هر هفته حدود ${kN2(need)} امتیاز بالا برود`+(kSlope!=null?` (روند فعلی: ${kSlope>=0?'+':'−'}${kN2(Math.abs(kSlope))} در هفته)`:'')+'.'); }
   const weak=(S.konkur.topics||[]).filter(t=>(S.konkur.tests||[]).some(x=>x.topicId===t.id)).map(t=>({t,m:kTopicMastery(t.id)})).sort((a,b)=>a.m-b.m).slice(0,3);
   if(weak.length) h.push('📉 ضعیف‌ترین مباحث: '+weak.map(({t,m})=>`${kEsc(kSubject(t.subjectId)?.name||'?')} › ${kEsc(t.name)} (${fa(m)}٪)`).join('، '));
   const due=(S.konkur.topics||[]).filter(t=>{const d=kDueIn(t);return d!==null&&d<=0;}).length;
@@ -3456,43 +3477,51 @@ window.deletePlan=id=>{
 };
 
 // ── Weekly study chart ────────────────────────────────────────────────────────
-// نمودار ستونی سه‌بعدی؛ رنگ متن‌ها از تم فعلی گرفته می‌شود و برای خوانایی روی هر پس‌زمینه‌ای حاشیه‌ی هم‌رنگ پس‌زمینه دارند
-function drawStudyChart(canvas,labels,data){
-  const dpr=window.devicePixelRatio||1, W=canvas.parentElement.clientWidth||300, H=parseInt(canvas.parentElement.style.height)||230;
+const kShade=(hex,f)=>{ let c=hex.replace('#',''); if(c.length===3) c=c.split('').map(x=>x+x).join('');
+  let [r,g,b]=[0,2,4].map(k=>parseInt(c.substr(k,2),16));
+  [r,g,b]=f>=1?[r,g,b].map(v=>Math.round(v+(255-v)*(f-1))):[r,g,b].map(v=>Math.round(v*f));
+  return `rgb(${r},${g},${b})`; };
+const kRGBA=(hex,a)=>{ let c=hex.replace('#',''); if(c.length===3) c=c.split('').map(x=>x+x).join(''); const [r,g,b]=[0,2,4].map(k=>parseInt(c.substr(k,2),16)); return `rgba(${r},${g},${b},${a})`; };
+const kHexOk=h=>/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(h||'');
+// نمودار ستونی سه‌بعدی عمومی؛ رنگ متن‌ها از تم فعلی گرفته می‌شود و حاشیه‌ی هم‌رنگ پس‌زمینه دارند
+// o: {H, axMax, ticks:[{v,txt}], padL, bars:[{l1,l2,v,txt,color,mark}]}
+function kBars3D(canvas,o){
+  const dpr=window.devicePixelRatio||1, W=canvas.parentElement.clientWidth||300, H=o.H||230;
   canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px';
   const ctx=canvas.getContext('2d'); ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
-  const C=getChartColors(); let col=C.accent; if(!/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(col)) col='#58a6ff';
-  const shade=(hex,f)=>{ let c=hex.replace('#',''); if(c.length===3) c=c.split('').map(x=>x+x).join('');
-    let [r,g,b]=[0,2,4].map(k=>parseInt(c.substr(k,2),16));
-    [r,g,b]=f>=1?[r,g,b].map(v=>Math.round(v+(255-v)*(f-1))):[r,g,b].map(v=>Math.round(v*f));
-    return `rgb(${r},${g},${b})`; };
-  const n=labels.length, pad={top:28,right:16,bottom:42,left:34}, cW=W-pad.left-pad.right, cH=H-pad.top-pad.bottom;
-  const maxH=Math.max(1,Math.max(0,...data)/60);
-  const step=[0.5,1,2,3,4,5,6,8,10,12,16,20,24,40,60,100,200,400].find(s=>maxH/s<=4)||400;
-  const axMax=step*Math.ceil(maxH/step), ticks=Math.round(axMax/step), base=pad.top+cH;
+  const C=getChartColors(), fb=kHexOk(C.accent)?C.accent:'#58a6ff';
+  const bars=o.bars, n=bars.length, pad={top:28,right:16,bottom:42,left:o.padL||34}, cW=W-pad.left-pad.right, cH=H-pad.top-pad.bottom, base=pad.top+cH;
   ctx.lineWidth=1; ctx.font='10px Vazirmatn,sans-serif';
-  for(let i=0;i<=ticks;i++){ const v=i*step, y=pad.top+cH*(1-v/axMax);
+  o.ticks.forEach(t=>{ const y=pad.top+cH*(1-t.v/o.axMax);
     ctx.strokeStyle=C.border; ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+cW,y); ctx.stroke();
-    ctx.fillStyle=C.muted; ctx.textAlign='right'; ctx.fillText(fa(+v.toFixed(1)),pad.left-5,y+3); }
+    ctx.fillStyle=C.muted; ctx.textAlign='right'; ctx.fillText(t.txt,pad.left-5,y+3); });
   const gap=cW/n, bw=Math.min(gap*0.55,38), d=Math.min(9,bw*0.28);
-  data.forEach((mn,i)=>{
-    const x=pad.left+gap*i+gap/2-d/2, h=mn/60/axMax*cH, y=base-h;
+  bars.forEach((b,i)=>{
+    const col=kHexOk(b.color)?b.color:fb, x=pad.left+gap*i+gap/2-d/2, h=Math.max(0,Math.min(b.v,o.axMax))/o.axMax*cH, y=base-h;
     if(h>0){
       ctx.fillStyle='rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x+d/2,base+1,bw*0.62,3,0,0,Math.PI*2); ctx.fill();
-      const g=ctx.createLinearGradient(0,y,0,base); g.addColorStop(0,shade(col,1.12)); g.addColorStop(1,shade(col,0.78));
-      ctx.fillStyle=g; ctx.fillRect(x-bw/2,y,bw,h);                                                   // وجه جلو
-      ctx.fillStyle=shade(col,0.55); ctx.beginPath(); ctx.moveTo(x+bw/2,y); ctx.lineTo(x+bw/2+d,y-d); ctx.lineTo(x+bw/2+d,base-d); ctx.lineTo(x+bw/2,base); ctx.closePath(); ctx.fill(); // وجه کناری
-      ctx.fillStyle=shade(col,1.4); ctx.beginPath(); ctx.moveTo(x-bw/2,y); ctx.lineTo(x+bw/2,y); ctx.lineTo(x+bw/2+d,y-d); ctx.lineTo(x-bw/2+d,y-d); ctx.closePath(); ctx.fill(); // وجه بالا
-      const hh=Math.floor(mn/60), mm=Math.round(mn%60);
-      const txt=n>10?fa(+(mn/60).toFixed(1)):`${fa(hh)}:${fa(String(mm).padStart(2,'0'))}`;
-      ctx.font=`bold ${n>10?9:11}px Vazirmatn,sans-serif`; ctx.textAlign='center';
-      ctx.lineJoin='round'; ctx.lineWidth=3; ctx.strokeStyle=C.bg; ctx.strokeText(txt,x+d/2,y-d-5);
-      ctx.fillStyle=C.text; ctx.fillText(txt,x+d/2,y-d-5); ctx.lineWidth=1;
+      const g=ctx.createLinearGradient(0,y,0,base); g.addColorStop(0,kShade(col,1.12)); g.addColorStop(1,kShade(col,0.78));
+      ctx.fillStyle=g; ctx.fillRect(x-bw/2,y,bw,h);
+      ctx.fillStyle=kShade(col,0.55); ctx.beginPath(); ctx.moveTo(x+bw/2,y); ctx.lineTo(x+bw/2+d,y-d); ctx.lineTo(x+bw/2+d,base-d); ctx.lineTo(x+bw/2,base); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=kShade(col,1.4); ctx.beginPath(); ctx.moveTo(x-bw/2,y); ctx.lineTo(x+bw/2,y); ctx.lineTo(x+bw/2+d,y-d); ctx.lineTo(x-bw/2+d,y-d); ctx.closePath(); ctx.fill();
     }
+    if(b.mark>0){ const my=base-Math.min(b.mark,o.axMax)/o.axMax*cH;
+      ctx.save(); ctx.setLineDash([4,3]); ctx.lineWidth=1.6; ctx.strokeStyle=C.bg; ctx.beginPath(); ctx.moveTo(x-bw/2-6,my); ctx.lineTo(x+bw/2+d+6,my); ctx.stroke();
+      ctx.strokeStyle=C.text; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x-bw/2-6,my); ctx.lineTo(x+bw/2+d+6,my); ctx.stroke(); ctx.restore(); }
+    if(b.txt){ ctx.font=`bold ${n>10?9:11}px Vazirmatn,sans-serif`; ctx.textAlign='center';
+      const ty=h>0?y-d-5:base-6; ctx.lineJoin='round'; ctx.lineWidth=3; ctx.strokeStyle=C.bg; ctx.strokeText(b.txt,x+d/2,ty);
+      ctx.fillStyle=C.text; ctx.fillText(b.txt,x+d/2,ty); ctx.lineWidth=1; }
     ctx.fillStyle=C.muted; ctx.textAlign='center';
-    ctx.font='bold 11px Vazirmatn,sans-serif'; ctx.fillText(labels[i][0],x+d/2,H-24);
-    ctx.font='9px Vazirmatn,sans-serif'; ctx.fillText(labels[i][1]||'',x+d/2,H-11);
+    ctx.font='bold 10px Vazirmatn,sans-serif'; ctx.fillText(b.l1||'',x+d/2,H-24);
+    ctx.font='9px Vazirmatn,sans-serif'; ctx.fillText(b.l2||'',x+d/2,H-11);
   });
+}
+function drawStudyChart(canvas,labels,data){
+  const n=data.length, maxH=Math.max(1,Math.max(0,...data)/60);
+  const step=[0.5,1,2,3,4,5,6,8,10,12,16,20,24,40,60,100,200,400].find(s=>maxH/s<=4)||400, axMax=step*Math.ceil(maxH/step), tk=Math.round(axMax/step);
+  kBars3D(canvas,{H:230,axMax,ticks:Array.from({length:tk+1},(_,i)=>({v:i*step,txt:fa(+(i*step).toFixed(1))})),
+    bars:data.map((mn,i)=>({l1:labels[i][0],l2:labels[i][1],v:mn/60,
+      txt:mn>0?(n>10?fa(+(mn/60).toFixed(1)):`${fa(Math.floor(mn/60))}:${fa(String(Math.round(mn%60)).padStart(2,'0'))}`):''}))});
 }
 
 // ── آمار و مقایسه‌ی مطالعه ──
@@ -3610,7 +3639,7 @@ function renderKonkurOverview(){
   const wk=new Date(); wk.setDate(wk.getDate()-6); const wks=dateStr(wk);
   $('#kStatWeekQ').textContent=fa(tests.filter(t=>t.date>=wks).reduce((a,t)=>a+t.total,0));
 
-  renderGoal();
+  renderGoal(); renderImpact(); renderHeatmap();
   // mastery chart
   drawMasteryChart();
 
@@ -3622,7 +3651,7 @@ function renderKonkurOverview(){
   if(!subs.length){
     rank.innerHTML='<div class="empty-state"><div class="empty-icon">📚</div>ابتدا درس اضافه کن</div>';
   } else {
-    const sorted=[...subs].map(s=>({...s,m:kMastery(s.id)})).sort((a,b)=>b.m-a.m);
+    const sorted=[...subs].map(s=>({...s,m:kMasteryF(s.id)})).sort((a,b)=>b.m-a.m);
     rank.innerHTML=sorted.map((s,i)=>`
       <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
         <span style="font-size:16px;min-width:24px;text-align:center;">${['🥇','🥈','🥉'][i]||fa(i+1)}</span>
@@ -3630,7 +3659,7 @@ function renderKonkurOverview(){
         <span style="flex:1;font-weight:700;">${kEsc(s.name)}</span>
         ${kPrioLabel(s.prio)}
         <div style="text-align:left;">
-          <div style="font-weight:800;color:${s.m>=70?'var(--accent2)':s.m>=40?'var(--warning)':'var(--danger)'};">${fa(s.m)}٪</div>
+          <div style="font-weight:800;color:${s.m>=70?'var(--accent2)':s.m>=40?'var(--warning)':'var(--danger)'};">${kN2(s.m)}٪</div>
           <div style="font-size:10px;color:var(--muted);">هدف: ${fa(s.target)}٪</div>
         </div>
       </div>
@@ -3705,178 +3734,116 @@ function drawBarChart(canvas,labels,data,title,color){
 }
 
 function drawMasteryChart(){
-  const canvas=$('#chartMastery');
-  if(!canvas) return;
-  const subs=S.konkur.subjects||[];
-  if(!subs.length) return;
-  const labels=subs.map(s=>s.name);
-  const data=subs.map(s=>kMastery(s.id));
-  const colors=subs.map(s=>s.color);
-
-  const dpr=window.devicePixelRatio||1;
-  const W=canvas.parentElement.clientWidth||300;
-  const H=220;
-  canvas.width=W*dpr; canvas.height=H*dpr;
-  canvas.style.width=W+'px'; canvas.style.height=H+'px';
-  const ctx=canvas.getContext('2d');
-  ctx.scale(dpr,dpr);
-  const C=getChartColors();
-  ctx.clearRect(0,0,W,H);
-
-  const pad={top:16,right:12,bottom:40,left:36};
-  const cW=W-pad.left-pad.right;
-  const cH=H-pad.top-pad.bottom;
-
-  // grid + 100% line
-  ctx.strokeStyle=C.border; ctx.lineWidth=1;
-  [0,25,50,75,100].forEach(v=>{
-    const y=pad.top+cH*(1-v/100);
-    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+cW,y); ctx.stroke();
-    ctx.fillStyle=C.muted; ctx.font='10px Vazirmatn,sans-serif';
-    ctx.textAlign='right'; ctx.fillText(fa(v)+'٪',pad.left-4,y+4);
-  });
-
-  // target line (dashed)
-  const bw=Math.min(cW/subs.length*0.55,50);
-  const gap=cW/subs.length;
-
-  subs.forEach((s,i)=>{
-    const x=pad.left+gap*i+gap/2;
-    const targetY=pad.top+cH*(1-s.target/100);
-    ctx.strokeStyle=s.color+'88'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
-    ctx.beginPath(); ctx.moveTo(x-bw/2-4,targetY); ctx.lineTo(x+bw/2+4,targetY); ctx.stroke();
-    ctx.setLineDash([]);
-  });
-
-  // bars
-  subs.forEach((s,i)=>{
-    const x=pad.left+gap*i+gap/2;
-    const m=kMastery(s.id);
-    const h=m/100*cH;
-    const y=pad.top+cH-h;
-    const grad=ctx.createLinearGradient(0,y,0,y+h);
-    grad.addColorStop(0,s.color); grad.addColorStop(1,s.color+'44');
-    ctx.fillStyle=grad;
-    const r=4;
-    ctx.beginPath();
-    if(h>0){
-      ctx.moveTo(x-bw/2+r,y);
-      ctx.lineTo(x+bw/2-r,y);
-      ctx.arcTo(x+bw/2,y,x+bw/2,y+r,r);
-      ctx.lineTo(x+bw/2,y+h); ctx.lineTo(x-bw/2,y+h);
-      ctx.arcTo(x-bw/2,y,x-bw/2+r,y,r);
-      ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle=C.text; ctx.font='bold 10px Vazirmatn,sans-serif';
-    ctx.textAlign='center'; ctx.fillText(fa(m)+'٪',x,Math.max(y-4,pad.top+10));
-    // label
-    ctx.fillStyle=C.muted; ctx.font='10px Vazirmatn,sans-serif';
-    const shortName=s.name.length>5?s.name.slice(0,5)+'…':s.name;
-    ctx.fillText(shortName,x,H-8);
-  });
+  const canvas=$('#chartMastery'); if(!canvas) return;
+  const subs=S.konkur.subjects||[]; if(!subs.length) return;
+  kBars3D(canvas,{H:240,axMax:100,padL:40,ticks:[0,25,50,75,100].map(v=>({v,txt:fa(v)+'٪'})),
+    bars:subs.map(s=>{ const m=kMasteryF(s.id), nm=s.name;
+      return {l1:nm.slice(0,7),l2:nm.length>7?nm.slice(7,14)+(nm.length>14?'…':''):'',v:m,txt:kHas(s.id)?kN2(m)+'٪':'بدون تست',color:s.color,mark:s.target}; })});
 }
 
+function kChartMsg(canvas,txt,H){
+  const dpr=window.devicePixelRatio||1, W=canvas.parentElement.clientWidth||300;
+  canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d'); ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=getChartColors().muted; ctx.font='13px Vazirmatn,sans-serif'; ctx.textAlign='center'; ctx.fillText(txt,W/2,H/2);
+}
+function kTrendStats(items){
+  const el=$('#kTrendStats'); if(!el) return;
+  el.innerHTML=items.map(([l,v])=>`<div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 4px;text-align:center;"><div style="font-size:13px;font-weight:700;">${v}</div><div style="font-size:10px;color:var(--muted);">${l}</div></div>`).join('');
+}
 function drawTrendChart(){
-  const canvas=$('#chartTrend');
-  if(!canvas) return;
+  const canvas=$('#chartTrend'); if(!canvas) return;
   let tests=kByDate(S.konkur.tests||[]);
-  const fs=$('#kTrendSub')?.value||'', fr=$('#kTrendRange')?.value||'all';
+  const fs=$('#kTrendSub')?.value||'', fr=$('#kTrendRange')?.value||'all', mode=$('#kTrendMode')?.value||'tests', H=250;
   if(fs) tests=tests.filter(t=>t.subjectId===fs);
   if(fr==='10') tests=tests.slice(-10);
   if(fr==='30'){ const c=new Date(); c.setDate(c.getDate()-30); const cs=dateStr(c); tests=tests.filter(t=>t.date>=cs); }
-  if(tests.length<2) {
-    const dpr=window.devicePixelRatio||1;
-    const W=canvas.parentElement.clientWidth||300;
-    canvas.width=W*dpr; canvas.height=200*dpr;
-    canvas.style.width=W+'px'; canvas.style.height='200px';
-    const ctx=canvas.getContext('2d');
-    ctx.scale(dpr,dpr);
-    const C=getChartColors();
-    ctx.clearRect(0,0,W,200);
-    ctx.fillStyle=C.muted; ctx.font='13px Vazirmatn,sans-serif';
-    ctx.textAlign='center'; ctx.fillText('حداقل ۲ تست برای نمایش نمودار لازمه',W/2,100);
+  const tg=fs?(kSubject(fs)?.target||0):0, sgn=v=>`${v>=0?'+':'−'}${kN2(Math.abs(v))}`;
+  kTrendStats([]);
+  if(mode==='week'){
+    const byW={}; tests.forEach(t=>{ const w=kWeekStartOf(t.date); (byW[w]=byW[w]||[]).push(t); });
+    const ws=Object.keys(byW).sort().slice(-16);
+    if(!ws.length){ kChartMsg(canvas,'هنوز تستی برای نمایش نیست',H); return; }
+    const vals=ws.map(w=>{ const a=byW[w], q=a.reduce((x,t)=>x+t.total,0); return {w,n:a.length,v:a.reduce((x,t)=>x+kP(t)*t.total,0)/q}; });
+    kBars3D(canvas,{H,axMax:100,padL:40,ticks:[0,25,50,75,100].map(v=>({v,txt:fa(v)+'٪'})),
+      bars:vals.map(x=>{ const q=kParse(x.w), [,jm,jd]=J.toJalali(q[0],q[1],q[2]); return {l1:fa(jd)+'/'+fa(jm),l2:fa(x.n)+' تست',v:x.v,txt:kN2(x.v),color:kTierCol(x.v),mark:tg}; })});
+    const avg=vals.reduce((a,x)=>a+x.v,0)/vals.length, bst=vals.reduce((a,x)=>x.v>a.v?x:a,vals[0]);
+    kTrendStats([['میانگین هفته‌ها',kN2(avg)+'٪'],['بهترین هفته',kN2(bst.v)+'٪'],['تغییر هفته‌ی آخر',vals.length>1?sgn(vals[vals.length-1].v-vals[vals.length-2].v):'—']]);
     return;
   }
-
-  // هر تست یه نقطه مستقل روی محور X می‌گیره (از collapse شدن روی یه تاریخ جلوگیری می‌کنه)
-  const pts_data = tests.map((t,i)=>{
-    const sub = kSubject(t.subjectId);
-    const pp = kParse(t.date) || [1970,1,1];
-    const [,jm,jd] = J.toJalali(pp[0],pp[1],pp[2]);
-    return { pct:kP(t), label:`${fa(jd)}/${fa(jm)}`, color:sub?.color||'#58a6ff', idx:i };
-  });
-  // اگه تاریخ‌ها یکسان بودن label رو با شماره ترتیب متمایز کن
-  const dateCount={};
-  pts_data.forEach(p=>{ dateCount[p.label]=(dateCount[p.label]||0)+1; });
-  const dateSeen={};
-  pts_data.forEach(p=>{
-    dateSeen[p.label]=(dateSeen[p.label]||0)+1;
-    if(dateCount[p.label]>1) p.label=`${p.label}(${fa(dateSeen[p.label])})`;
-  });
-
-  const dpr=window.devicePixelRatio||1;
-  const W=canvas.parentElement.clientWidth||300;
-  const H=200;
-  canvas.width=W*dpr; canvas.height=H*dpr;
-  canvas.style.width=W+'px'; canvas.style.height=H+'px';
-  const ctx=canvas.getContext('2d');
-  ctx.scale(dpr,dpr);
-  const C=getChartColors();
-  ctx.clearRect(0,0,W,H);
-
-  const pad={top:16,right:16,bottom:36,left:36};
-  const cW=W-pad.left-pad.right;
-  const cH=H-pad.top-pad.bottom;
-  const n=pts_data.length;
-
-  // grid
-  ctx.strokeStyle=C.border; ctx.lineWidth=1;
-  [0,25,50,75,100].forEach(v=>{
-    const y=pad.top+cH*(1-v/100);
-    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+cW,y); ctx.stroke();
-    ctx.fillStyle=C.muted; ctx.font='10px Vazirmatn,sans-serif';
-    ctx.textAlign='right'; ctx.fillText(fa(v),pad.left-4,y+4);
-  });
-
-  const pts=pts_data.map((d,i)=>({
-    x: pad.left+(n>1?i/(n-1)*cW:cW/2),
-    y: pad.top+cH*(1-d.pct/100),
-    ...d
-  }));
-
-  // خط هدف وقتی یک درس مشخص انتخاب شده
-  const tg=fs?kSubject(fs)?.target:null;
-  if(tg){ const ty=pad.top+cH*(1-tg/100); ctx.save(); ctx.strokeStyle='#3fb950'; ctx.lineWidth=1; ctx.setLineDash([5,4]);
-    ctx.beginPath(); ctx.moveTo(pad.left,ty); ctx.lineTo(pad.left+cW,ty); ctx.stroke(); ctx.restore();
-    ctx.fillStyle='#3fb950'; ctx.font='10px Vazirmatn,sans-serif'; ctx.textAlign='left'; ctx.fillText('هدف '+fa(tg)+'٪',pad.left+4,ty-3); }
-  // gradient fill under line
-  const grad=ctx.createLinearGradient(0,pad.top,0,pad.top+cH);
-  grad.addColorStop(0,'rgba(88,166,255,0.25)'); grad.addColorStop(1,'rgba(88,166,255,0)');
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x,pad.top+cH);
-  pts.forEach(p=>ctx.lineTo(p.x,p.y));
-  ctx.lineTo(pts[pts.length-1].x,pad.top+cH);
-  ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
-
-  // connecting line
-  ctx.strokeStyle='#58a6ff'; ctx.lineWidth=2.5; ctx.setLineDash([]);
-  ctx.beginPath(); pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
-  ctx.stroke();
-
-  // dots (رنگ درس) + labels
+  if(tests.length<2){ kChartMsg(canvas,'حداقل ۲ تست برای نمایش نمودار لازم است',H); return; }
+  const dpr=window.devicePixelRatio||1, W=canvas.parentElement.clientWidth||300;
+  canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  const ctx=canvas.getContext('2d'); ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
+  const C=getChartColors(), acc=kHexOk(C.accent)?C.accent:'#58a6ff';
+  const pad={top:34,right:18,bottom:40,left:40}, cW=W-pad.left-pad.right, cH=H-pad.top-pad.bottom, base=pad.top+cH, n=tests.length;
+  const cl=y=>Math.max(pad.top,Math.min(base,y));
+  ctx.lineWidth=1; ctx.font='10px Vazirmatn,sans-serif';
+  [0,25,50,75,100].forEach(v=>{ const y=pad.top+cH*(1-v/100);
+    ctx.strokeStyle=C.border; ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+cW,y); ctx.stroke();
+    ctx.fillStyle=C.muted; ctx.textAlign='right'; ctx.fillText(fa(v)+'٪',pad.left-5,y+3); });
+  const pts=tests.map((t,i)=>{ const q=kParse(t.date)||[1970,1,1], [,jm,jd]=J.toJalali(q[0],q[1],q[2]), p=kP(t), sub=kSubject(t.subjectId);
+    return {x:pad.left+12+i/(n-1)*(cW-24),y:pad.top+cH*(1-p/100),p,lbl:fa(jd)+'/'+fa(jm),col:sub?.color}; });
+  if(tg){ const ty=pad.top+cH*(1-tg/100);
+    ctx.fillStyle='rgba(63,185,80,0.09)'; ctx.fillRect(pad.left,pad.top,cW,ty-pad.top);
+    ctx.save(); ctx.setLineDash([5,4]); ctx.strokeStyle='#3fb950'; ctx.beginPath(); ctx.moveTo(pad.left,ty); ctx.lineTo(pad.left+cW,ty); ctx.stroke(); ctx.restore();
+    ctx.fillStyle='#3fb950'; ctx.textAlign='left'; ctx.fillText('هدف '+fa(tg)+'٪',pad.left+4,ty-4); }
+  const curve=(a)=>{ ctx.moveTo(a[0].x,a[0].y);
+    for(let i=0;i<a.length-1;i++){ const p0=a[i-1]||a[i], p1=a[i], p2=a[i+1], p3=a[i+2]||p2;
+      ctx.bezierCurveTo(p1.x+(p2.x-p0.x)/6,cl(p1.y+(p2.y-p0.y)/6),p2.x-(p3.x-p1.x)/6,cl(p2.y-(p3.y-p1.y)/6),p2.x,p2.y); } };
+  const gr=ctx.createLinearGradient(0,pad.top,0,base); gr.addColorStop(0,kRGBA(acc,0.32)); gr.addColorStop(1,kRGBA(acc,0));
+  ctx.beginPath(); curve(pts); ctx.lineTo(pts[n-1].x,base); ctx.lineTo(pts[0].x,base); ctx.closePath(); ctx.fillStyle=gr; ctx.fill();
+  const ma=pts.map((p,i)=>{ const a=pts.slice(Math.max(0,i-2),i+1); return {x:p.x,y:pad.top+cH*(1-a.reduce((s,q)=>s+q.p,0)/a.length/100)}; });
+  const mx=(n-1)/2, my=pts.reduce((a,p)=>a+p.p,0)/n, den=pts.reduce((a,_,i)=>a+(i-mx)**2,0), slope=den?pts.reduce((a,p,i)=>a+(i-mx)*(p.p-my),0)/den:0;
+  if(n>=4){ ctx.save(); ctx.setLineDash([6,4]); ctx.strokeStyle='#d29922'; ctx.lineWidth=2; ctx.beginPath(); ma.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.stroke(); ctx.restore(); }
+  const y0=my-slope*mx, yy=i=>cl(pad.top+cH*(1-(y0+slope*i)/100));
+  ctx.save(); ctx.setLineDash([2,4]); ctx.strokeStyle=C.muted; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(pts[0].x,yy(0)); ctx.lineTo(pts[n-1].x,yy(n-1)); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.strokeStyle=acc; ctx.lineWidth=2.8; ctx.lineJoin='round'; ctx.shadowColor=kRGBA(acc,0.55); ctx.shadowBlur=8; ctx.beginPath(); curve(pts); ctx.stroke(); ctx.restore();
+  const hi=pts.reduce((a,p,i)=>p.p>pts[a].p?i:a,0), lo=pts.reduce((a,p,i)=>p.p<pts[a].p?i:a,0), every=Math.max(1,Math.ceil(n/8));
   pts.forEach((p,i)=>{
-    ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2);
-    ctx.fillStyle=p.color; ctx.fill();
-    ctx.strokeStyle=C.bg; ctx.lineWidth=2; ctx.stroke();
-    // درصد بالای نقطه
-    ctx.fillStyle=C.text; ctx.font='bold 10px Vazirmatn,sans-serif';
-    ctx.textAlign='center'; ctx.fillText(fa(p.pct)+'٪',p.x,p.y-9);
-    // تاریخ پایین
-    ctx.fillStyle=C.muted; ctx.font='9px Vazirmatn,sans-serif';
-    ctx.textAlign='center';
-    // برای جلوگیری از overlap، label‌های متناوب رو بالا و پایین می‌زنیم
-    ctx.fillText(p.label,p.x,H-(i%2===0?8:18));
+    if(!fs&&kHexOk(p.col)){ ctx.beginPath(); ctx.arc(p.x,p.y,7.5,0,Math.PI*2); ctx.fillStyle=p.col; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fillStyle=kTierCol(p.p); ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle=C.bg; ctx.stroke();
+    if(n<=10||i%every===0||i===n-1||i===hi||i===lo){ const tx=kN2(p.p)+'٪'; ctx.font='bold 10px Vazirmatn,sans-serif'; ctx.textAlign='center';
+      ctx.lineJoin='round'; ctx.lineWidth=3; ctx.strokeStyle=C.bg; ctx.strokeText(tx,p.x,p.y-11); ctx.fillStyle=C.text; ctx.fillText(tx,p.x,p.y-11); }
+    if(n<=20||i%2===0){ ctx.fillStyle=C.muted; ctx.font='9px Vazirmatn,sans-serif'; ctx.textAlign='center'; ctx.fillText(p.lbl,p.x,H-(n>7&&i%2?8:20)); }
   });
+  // راهنما
+  ctx.font='10px Vazirmatn,sans-serif'; ctx.textAlign='right'; let lx=W-pad.right;
+  [[acc,[],'نتیجه‌ی تست'],['#d29922',[6,4],'میانگین ۳ تستی'],[C.muted,[2,4],'خط روند']].forEach(([c,da,tx])=>{
+    ctx.fillStyle=C.muted; ctx.fillText(tx,lx,14); lx-=ctx.measureText(tx).width+4;
+    ctx.save(); ctx.setLineDash(da); ctx.strokeStyle=c; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(lx,11); ctx.lineTo(lx-16,11); ctx.stroke(); ctx.restore(); lx-=26; });
+  const qs=tests.reduce((a,t)=>a+t.total,0), avgW=tests.reduce((a,t)=>a+kP(t)*t.total,0)/qs;
+  kTrendStats([['میانگین (وزن‌دار با تعداد سوال)',kN2(avgW)+'٪'],['بهترین',kN2(pts[hi].p)+'٪ ('+pts[hi].lbl+')'],['ضعیف‌ترین',kN2(pts[lo].p)+'٪ ('+pts[lo].lbl+')'],
+    ['تغییر آخرین تست',sgn(pts[n-1].p-pts[n-2].p)],['شیب روند (هر تست)',sgn(slope)],['تعداد تست / سوال',fa(n)+' / '+fa(qs)]]);
+}
+
+// ── بیشترین اثر روی آمادگی کل ──
+function renderImpact(){
+  const el=$('#kImpact'); if(!el) return; const subs=S.konkur.subjects||[];
+  if(!subs.length){ el.innerHTML='<div style="color:var(--muted);">ابتدا درس اضافه کن.</div>'; return; }
+  const tw=subs.reduce((a,s)=>a+kWeight(s),0)||1;
+  const rows=subs.map(s=>{ const m=kMasteryF(s.id), gap=Math.max(0,s.target-m); return {s,m,gap,gain:gap*kWeight(s)/tw,has:kHas(s.id)}; }).filter(r=>r.gap>0).sort((a,b)=>b.gain-a.gain).slice(0,3);
+  el.innerHTML=`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">ترتیب بر اساس «فاصله تا هدف × ضریب درس». اگر هر درس به هدفش برسد، آمادگی کل این‌قدر بالا می‌رود:</div>`+
+    (rows.length?rows.map((r,i)=>`<div class="study-plan-row"><span style="min-width:20px;">${fa(i+1)}.</span><div style="flex:1;"><span style="font-weight:700;">${kEsc(r.s.name)}</span><div style="font-size:11px;color:var(--muted);">${r.has?`تسلط ${kN2(r.m)}٪ از هدف ${fa(r.s.target)}٪`:'هنوز تستی ندارد؛ چند تست بزن تا سطحش معلوم شود'}</div></div><span style="font-weight:800;color:var(--accent2);">+${kN2(r.gain)}</span></div>`).join(''):'<div>✅ همه‌ی درس‌ها به هدف رسیده‌اند.</div>');
+}
+
+// ── تقویم مطالعه ──
+function renderHeatmap(){
+  const el=$('#kHeat'); if(!el) return;
+  const map=kMinMap(), t=today(), cw=kWeekStartOf(t), WK=16, st=kAddDays(cw,-7*(WK-1));
+  let cells='', act=0, days=0, tot=0;
+  for(let w=0;w<WK;w++) for(let d=0;d<7;d++){
+    const iso=kAddDays(st,7*w+d), mn=map[iso]||0, fut=iso>t;
+    if(!fut){ days++; if(mn>0){ act++; tot+=mn; } }
+    const lv=mn<=0?0:mn<30?25:mn<90?45:mn<180?70:100;
+    cells+=`<div title="${kJ(iso)} — ${mn?kHM(mn):'بدون مطالعه'}" style="aspect-ratio:1;border-radius:3px;background:${mn>0?`color-mix(in srgb,var(--accent) ${lv}%,var(--surface))`:'var(--border)'};${fut?'opacity:.2;':''}"></div>`;
+  }
+  const sw=p=>`<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:color-mix(in srgb,var(--accent) ${p}%,var(--surface));"></span>`;
+  el.innerHTML=`<div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-template-columns:repeat(${WK},1fr);gap:3px;direction:rtl;">${cells}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--muted);flex-wrap:wrap;gap:6px;">
+      <span>${fa(act)} روز فعال از ${fa(days)} روز · جمع ${kHM(tot)}</span>
+      <span>کم ${sw(25)}${sw(45)}${sw(70)}${sw(100)} زیاد</span></div>
+    <div style="font-size:10px;color:var(--muted);margin-top:4px;">هر ستون یک هفته (شنبه تا جمعه)؛ جدیدترین هفته سمت چپ. روی هر خانه بمانی/بزنی، تاریخ و مدت دیده می‌شود.</div>`;
 }
 
 // ── init: انتخابگرهای تاریخ شمسی، پشتیبان‌گیری، بازرسم نمودارها ──────────────
@@ -3889,7 +3856,7 @@ $('#kWkPrev').onclick=()=>{ kWkOff--; renderWeeklyChart(); };
 $('#kWkNext').onclick=()=>{ if(kWkOff<0){ kWkOff++; renderWeeklyChart(); } };
 $('#kPlanSubject')?.addEventListener('change',kFillTopics);
 $('#kCutoff')?.addEventListener('change',e=>{ const v=parseFloat(e.target.value); S.konkur.cutoff=(v>0&&v<=100)?v:0; save(); renderGoal(); });
-['kTrendSub','kTrendRange'].forEach(id=>$('#'+id)?.addEventListener('change',drawTrendChart));
+['kTrendSub','kTrendRange','kTrendMode'].forEach(id=>$('#'+id)?.addEventListener('change',drawTrendChart));
 let _kr; window.addEventListener('resize',()=>{ clearTimeout(_kr); _kr=setTimeout(()=>{
   if($('#konkur')?.classList.contains('active')){ drawMasteryChart(); drawTrendChart(); renderWeeklyChart(); } },150); });
 navigator.storage?.persist?.().catch(()=>{});
